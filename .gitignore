@@ -1,0 +1,14 @@
+# Ambiente com token real — NUNCA commitar
+environments/hubspot_env.postman_environment.json
+
+# Dependências Node
+node_modules/
+
+# Relatórios de execução (gerados em runtime pelo Newman)
+reports/
+*.html
+*.xml
+
+# Sistema
+.DS_Store
+Thumbs.db

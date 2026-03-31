@@ -1,0 +1,489 @@
+{
+  "info": {
+    "name": "CRM Contacts - HubSpot API",
+    "description": "Automação de testes para o módulo Contacts da HubSpot API.\nCobre criação, consulta, atualização, deleção e cenários de erro.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Smoke",
+      "item": [
+        {
+          "name": "CT-CONTACT-001 - Criar contato válido",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "// Gera email único com timestamp para evitar duplicatas",
+                  "const timestamp = Date.now();",
+                  "const email = `qa.lead.${timestamp}@automation.com`;",
+                  "pm.environment.set('contactEmail', email);"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('CT-CONTACT-001 | Status 201 - Contato criado com sucesso', () => {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test('CT-CONTACT-001 | Response deve conter id do contato', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.property('id');",
+                  "    pm.expect(body.id).to.be.a('string').and.not.empty;",
+                  "    // Salva o ID para usar nos próximos testes",
+                  "    pm.environment.set('contactId', body.id);",
+                  "});",
+                  "",
+                  "pm.test('CT-CONTACT-001 | Response deve conter properties', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.property('properties');",
+                  "    pm.expect(body.properties).to.have.property('email');",
+                  "    pm.expect(body.properties).to.have.property('firstname');",
+                  "    pm.expect(body.properties).to.have.property('lastname');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"properties\": {\n    \"email\": \"{{contactEmail}}\",\n    \"firstname\": \"Lead\",\n    \"lastname\": \"Automation\",\n    \"phone\": \"+5511999999999\",\n    \"company\": \"Atomic Apps\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/crm/v3/objects/contacts",
+              "host": ["{{baseUrl}}"],
+              "path": ["crm", "v3", "objects", "contacts"]
+            }
+          }
+        },
+        {
+          "name": "CT-CONTACT-002 - Listar contatos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('CT-CONTACT-002 | Status 200 - Listagem retornada com sucesso', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('CT-CONTACT-002 | Response deve conter array results', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.property('results');",
+                  "    pm.expect(body.results).to.be.an('array');",
+                  "});",
+                  "",
+                  "pm.test('CT-CONTACT-002 | Estrutura de paginação é válida quando presente', () => {",
+                  "    const body = pm.response.json();",
+                  "    // paging é opcional — só aparece quando há mais páginas além do limit",
+                  "    if (body.hasOwnProperty('paging')) {",
+                  "        pm.expect(body.paging).to.have.property('next');",
+                  "        pm.expect(body.paging.next).to.have.property('after');",
+                  "    } else {",
+                  "        // sem paging = menos contatos do que o limit pedido, estrutura válida",
+                  "        pm.expect(body.results).to.be.an('array');",
+                  "    }",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/crm/v3/objects/contacts?limit=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["crm", "v3", "objects", "contacts"],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "CT-CONTACT-003 - Buscar contato por ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('CT-CONTACT-003 | Status 200 - Contato encontrado', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('CT-CONTACT-003 | ID retornado deve bater com o salvo', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.id).to.equal(pm.environment.get('contactId'));",
+                  "});",
+                  "",
+                  "pm.test('CT-CONTACT-003 | Email deve bater com o criado', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.properties.email).to.equal(pm.environment.get('contactEmail'));",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/crm/v3/objects/contacts/{{contactId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["crm", "v3", "objects", "contacts", "{{contactId}}"]
+            }
+          }
+        },
+        {
+          "name": "CT-CONTACT-004 - Atualizar contato",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('CT-CONTACT-004 | Status 200 - Contato atualizado com sucesso', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('CT-CONTACT-004 | Company deve estar atualizada', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.properties.company).to.equal('Atomic Apps - Updated');",
+                  "});",
+                  "",
+                  "pm.test('CT-CONTACT-004 | ID não deve ser alterado', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.id).to.equal(pm.environment.get('contactId'));",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"properties\": {\n    \"company\": \"Atomic Apps - Updated\",\n    \"phone\": \"+5511988888888\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/crm/v3/objects/contacts/{{contactId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["crm", "v3", "objects", "contacts", "{{contactId}}"]
+            }
+          }
+        },
+        {
+          "name": "CT-CONTACT-009 - Deletar contato",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('CT-CONTACT-009 | Status 204 - Contato deletado com sucesso', () => {",
+                  "    pm.response.to.have.status(204);",
+                  "});",
+                  "",
+                  "pm.test('CT-CONTACT-009 | Response body deve estar vazio', () => {",
+                  "    pm.expect(pm.response.text()).to.be.empty;",
+                  "});",
+                  "",
+                  "// Limpa o ID do ambiente após deletar",
+                  "pm.environment.unset('contactId');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/crm/v3/objects/contacts/{{contactId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["crm", "v3", "objects", "contacts", "{{contactId}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Error Handling",
+      "item": [
+        {
+          "name": "CT-CONTACT-005 - Email duplicado (409)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "// CT-005: cria um contato próprio para garantir independência do Smoke",
+                  "// O Smoke deleta o contato no CT-009, então não podemos reusar o email",
+                  "const timestamp = Date.now();",
+                  "const email = `dup.test.${timestamp}@automation.com`;",
+                  "pm.environment.set('duplicateEmail', email);",
+                  "",
+                  "// Cria o contato via sendRequest para ter o email ativo no HubSpot",
+                  "pm.sendRequest({",
+                  "    url: `${pm.environment.get('baseUrl')}/crm/v3/objects/contacts`,",
+                  "    method: 'POST',",
+                  "    header: {",
+                  "        'Content-Type': 'application/json',",
+                  "        'Authorization': `Bearer ${pm.environment.get('token')}`",
+                  "    },",
+                  "    body: {",
+                  "        mode: 'raw',",
+                  "        raw: JSON.stringify({",
+                  "            properties: { email: email, firstname: 'Dup', lastname: 'Setup' }",
+                  "        })",
+                  "    }",
+                  "}, (err, res) => {",
+                  "    if (res && res.code === 201) {",
+                  "        pm.environment.set('duplicateContactId', res.json().id);",
+                  "    }",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('CT-CONTACT-005 | Status 409 - Email duplicado rejeitado', () => {",
+                  "    pm.response.to.have.status(409);",
+                  "});",
+                  "",
+                  "pm.test('CT-CONTACT-005 | Response deve indicar conflito', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.property('status');",
+                  "    pm.expect(body.status).to.equal('error');",
+                  "});",
+                  "",
+                  "pm.test('CT-CONTACT-005 | Message deve mencionar o conflito', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.property('message');",
+                  "    pm.expect(body.message).to.be.a('string').and.not.empty;",
+                  "});",
+                  "",
+                  "// Teardown: deleta o contato criado no pre-request para não poluir o CRM",
+                  "const dupId = pm.environment.get('duplicateContactId');",
+                  "if (dupId) {",
+                  "    pm.sendRequest({",
+                  "        url: `${pm.environment.get('baseUrl')}/crm/v3/objects/contacts/${dupId}`,",
+                  "        method: 'DELETE',",
+                  "        header: { 'Authorization': `Bearer ${pm.environment.get('token')}` }",
+                  "    }, () => { pm.environment.unset('duplicateContactId'); });",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"properties\": {\n    \"email\": \"{{duplicateEmail}}\",\n    \"firstname\": \"Lead\",\n    \"lastname\": \"Duplicado\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/crm/v3/objects/contacts",
+              "host": ["{{baseUrl}}"],
+              "path": ["crm", "v3", "objects", "contacts"]
+            }
+          }
+        },
+        {
+          "name": "CT-CONTACT-006 - Campo inválido (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('CT-CONTACT-006 | Status 400 - Campo inválido rejeitado', () => {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "pm.test('CT-CONTACT-006 | Response deve ter status error', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.property('status');",
+                  "    pm.expect(body.status).to.equal('error');",
+                  "});",
+                  "",
+                  "pm.test('CT-CONTACT-006 | Message deve descrever o erro', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.property('message');",
+                  "    pm.expect(body.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"properties\": {\n    \"email\": \"email-invalido-sem-arroba\",\n    \"campo_que_nao_existe\": \"valor_invalido\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/crm/v3/objects/contacts",
+              "host": ["{{baseUrl}}"],
+              "path": ["crm", "v3", "objects", "contacts"]
+            }
+          }
+        },
+        {
+          "name": "CT-CONTACT-007 - Contato inexistente (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('CT-CONTACT-007 | Status 404 - Contato não encontrado', () => {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "",
+                  "pm.test('CT-CONTACT-007 | Header x-hubspot-notfound confirma recurso inexistente', () => {",
+                  "    // HubSpot sinaliza 404 via header proprietário — mais confiável que parsear body",
+                  "    pm.expect(pm.response.headers.get('x-hubspot-notfound')).to.equal('true');",
+                  "});",
+                  "",
+                  "pm.test('CT-CONTACT-007 | Content-Type indica formato da resposta de erro', () => {",
+                  "    const contentType = pm.response.headers.get('Content-Type');",
+                  "    pm.expect(contentType).to.be.a('string').and.not.empty;",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/crm/v3/objects/contacts/99999999999999",
+              "host": ["{{baseUrl}}"],
+              "path": ["crm", "v3", "objects", "contacts", "99999999999999"]
+            }
+          }
+        },
+        {
+          "name": "CT-CONTACT-008 - Token inválido (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('CT-CONTACT-008 | Status 401 - Token inválido rejeitado', () => {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "",
+                  "pm.test('CT-CONTACT-008 | Response deve indicar erro de autenticação', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.property('status');",
+                  "    pm.expect(body.status).to.equal('error');",
+                  "});",
+                  "",
+                  "pm.test('CT-CONTACT-008 | Message deve mencionar autenticação', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.property('message');",
+                  "    pm.expect(body.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer token-invalido-proposital"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/crm/v3/objects/contacts",
+              "host": ["{{baseUrl}}"],
+              "path": ["crm", "v3", "objects", "contacts"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

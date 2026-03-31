@@ -1,0 +1,68 @@
+name: CRM API Tests - HubSpot
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch: # permite rodar manualmente pelo GitHub
+
+jobs:
+  api-tests:
+    name: Run Newman Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Montar arquivo de ambiente com o token
+        # Cria o arquivo de ambiente em runtime usando o secret do GitHub
+        # O token NUNCA fica no repositório — só existe durante a execução
+        run: |
+          cat > environments/hubspot_env.postman_environment.json << EOF
+          {
+            "id": "hubspot-env",
+            "name": "HubSpot - CRM API",
+            "values": [
+              { "key": "baseUrl", "value": "https://api.hubapi.com", "type": "default", "enabled": true },
+              { "key": "token",   "value": "${{ secrets.HUBSPOT_TOKEN }}", "type": "secret", "enabled": true },
+              { "key": "contactId",    "value": "", "type": "default", "enabled": true },
+              { "key": "contactEmail", "value": "", "type": "default", "enabled": true }
+            ],
+            "_postman_variable_scope": "environment"
+          }
+          EOF
+
+      - name: Criar pasta de relatórios
+        run: mkdir -p reports
+
+      - name: Executar testes com Newman
+        run: |
+          npx newman run collections/CRM_Contacts.postman_collection.json \
+            --environment environments/hubspot_env.postman_environment.json \
+            --reporters cli,htmlextra \
+            --reporter-htmlextra-export reports/report.html \
+            --reporter-htmlextra-title "CRM Contacts - HubSpot API" \
+            --reporter-htmlextra-browserTitle "CRM API Report"
+
+      - name: Publicar relatório HTML como artefato
+        # O relatório fica disponível para download por 30 dias na aba Actions
+        if: always() # roda mesmo se os testes falharem
+        uses: actions/upload-artifact@v4
+        with:
+          name: newman-report-${{ github.run_number }}
+          path: reports/report.html
+          retention-days: 30
