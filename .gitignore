@@ -9,6 +9,12 @@ reports/
 *.html
 *.xml
 
+# Claude Code
+.claude/
+
+# Docs (temporário)
+docs/
+
 # Sistema
 .DS_Store
 Thumbs.db
